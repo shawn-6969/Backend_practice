@@ -2,9 +2,19 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 dotenv.config({ path: "./.env" });
 import connectDB from "./db/index.js";
+import application from "./app.js";
 
 //second method to connect to the database
-connectDB();
+connectDB()
+.then(() => {
+  application.listen(process.env.PORT || 8000, () => {
+    console.log(`Server is running on port ${process.env.PORT}`);
+  });
+})
+.catch((error) => {
+  console.error("Database connection error:", error);
+  process.exit(1);
+});
 
 
 
