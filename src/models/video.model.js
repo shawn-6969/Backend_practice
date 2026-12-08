@@ -14,6 +14,7 @@ const videoSchema=new Schema({
   uploadedBy:{type:Schema.Types.ObjectId,ref:"User",required:true},
 },{timestamps:true})
 
-videdoSchema.plugin(mongooseAggregatePaginate)
+videoSchema.plugin(mongooseAggregatePaginate)
+
 
 export const Video=mongoose.model("Video",videoSchema)
