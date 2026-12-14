@@ -148,4 +148,68 @@ const loginUser = asyncHandler(async (req, res) => {
   }
   return res.status(200).cookie("refreshToken",newRefreshToken,options).cookie("accessToken",accessToken,options).json(new apiResponse(200,"New access token generated successfully",{accessToken,user:loggedInUser,refreshToken:newRefreshToken}));
  })
-export { registerUser, loginUser,logoutUser,refreshAccessToken };
+ const changePassword=asyncHandler(async(req,res)=>{
+  const {oldPassword,newPassword}=req.body;
+  const user=await User.findById(req.user._id);
+  if(!user){
+    throw new ApiError(404,"User not found");
+  }
+  const isPasswordValid=await user.comparePassword(oldPassword);
+  if(!isPasswordValid){
+    throw new ApiError(401,"Invalid old password");
+  }
+  user.password=newPassword;
+  await user.save({validateBeforeSave:false});
+  return res.status(200).json(new apiResponse(200,"Password changed successfully"));
+ })
+ const getUserProfile=asyncHandler(async(req,res)=>{
+  const user=await User.findById(req.user._id).select("-password -refreshToken");
+  return res.status(200).json(new apiResponse(200,"User profile fetched successfully",user));
+ })
+ const updateUserProfile=asyncHandler(async(req,res)=>{
+  const {fullName,username,email}=req.body;
+  const user=await User.findById(req.user._id);
+  if(!user){
+    throw new ApiError(404,"User not found");
+  }
+  if(!fullName && !username && !email){
+    throw new ApiError(400,"At least one field is required to update");
+  }
+  if(fullName){
+    user.fullName=fullName;
+  }
+  if(username){
+    user.username=username;
+  }
+  if(email){
+    user.email=email;
+  }
+  await user.save({validateBeforeSave:false});
+  return res.status(200).json(new apiResponse(200,"User profile updated successfully",user));
+ })
+ const updateUserAvatar=asyncHandler(async(req,res)=>{
+  const user=await User.findById(req.user._id);
+  if(!user){
+    throw new ApiError(404,"User not found");
+  }
+  if(!req.file){
+    throw new ApiError(400,"Avatar image is required");
+  }
+  const avatarUrl=await uploadtocloudinary(req.file.path,"avatars")
+  user.avatar=avatarUrl;
+  await user.save({validateBeforeSave:false});
+  return res.status(200).json(new apiResponse(200,"User avatar updated successfully",user));
+ })
+const updateUserCoverImage=asyncHandler(async(req,res)=>{
+  if(!req.file){
+    throw new ApiError(400,"Cover image is required");
+  }
+  const coverImageUrl=await uploadtocloudinary(req.file.path,"coverImage")
+  const user=await User.findByIdAndUpdate(req.user._id,{$set:{coverImage:coverImageUrl}},{new:true})
+  if(!user){
+    throw new ApiError(404,"User not found");
+  }
+  return res.status(200).json(new apiResponse(200,"User cover image updated successfully",user));
+ })
+
+export { registerUser, loginUser,logoutUser,refreshAccessToken,changePassword,getUserProfile,updateUserProfile,updateUserAvatar,updateUserCoverImage  };  
