@@ -17,7 +17,7 @@ email:{
     lowercase:true, 
     trim:true,
 },
-fullname:{
+fullName:{
     type:String,
     required:true,
     trim:true,
@@ -45,20 +45,20 @@ refreshToken:{
 }
 },{timestamps:true})
 
-userSchema.pre("save",async function(next){
-if(this.isModified("password")){
-this.password=bcrypt.hash(this.password,10)
-next()}
-})
+userSchema.pre("save", async function () {
+  if (this.isModified("password")) {
+    this.password = await bcrypt.hash(this.password, 10);
+  }
+});
 userSchema.methods.comparePassword=async function(password){
   return await bcrypt.compare(password,this.password)
 }
 
 userSchema.methods.generateAccessToken=async function(){
-  return await jwt.sign({ id: this._id, username: this.username, email: this.email, fullname: this.fullname }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN })
+  return await jwt.sign({ _id: this._id, username: this.username, email: this.email, fullname: this.fullname }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN })
 }
 userSchema.methods.generateRefreshToken= async function(){
-  return await jwt.sign({ id: this._id, username: this.username, email: this.email, fullname: this.fullname }, process.env.REFRESH_TOKEN_SECRET, { expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN })
+  return await jwt.sign({ _id: this._id, username: this.username, email: this.email, fullname: this.fullname }, process.env.REFRESH_TOKEN_SECRET, { expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN })
 }
 //jwt is a bearer token that is used to authenticate the user
 

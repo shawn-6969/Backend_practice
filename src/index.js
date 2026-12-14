@@ -1,5 +1,5 @@
-import dotenv from "dotenv";
-dotenv.config({ path: "./.env" });
+import env from "dotenv";
+env.config({ path: "./.env" });
 import mongoose from "mongoose";
 import connectDB from "./db/index.js";
 import application from "./app.js";

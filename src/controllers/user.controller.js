@@ -3,10 +3,25 @@ import ApiError from "../utils/ApiError.js";
 import {User} from "../models/user.model.js";
 import uploadtocloudinary from "../utils/cloudinary.js";
 import apiResponse from "../utils/ApiResponse.js";
+
+const generateAccessAndRefreshTokens=async(userId)=>{
+    const user=await User.findById(userId);
+    if(!user){
+      throw new ApiError(404,"User not found");
+    }
+
+    const accessToken=await user.generateAccessToken();
+    const refreshToken=await user.generateRefreshToken();
+
+    user.refreshToken=refreshToken;
+    await user.save({validateBeforeSave:false});
+    return {accessToken,refreshToken};
+  }
+  
 const registerUser = asyncHandler(async (req, res) => {
   //step 1:get the user details from frontend
      const { username, email, password,fullName} = req.body;
-     console.log("User details received:", { username, email, password, fullName });
+     console.log("User details received:", { username, email, fullName });
 
 
 
@@ -15,7 +30,7 @@ const registerUser = asyncHandler(async (req, res) => {
   if(
     [fullName,username,email,password].some((field)=>field?.trim() === "" || field === undefined || field === null)
   ){
-      throw new ApiError(400,"All fields are required");
+      throw new ApiError(401,"All fields are required");
 
     }
     //we can also add more validation for email format, password strength, etc.
@@ -59,11 +74,57 @@ const registerUser = asyncHandler(async (req, res) => {
     throw new ApiError(500, "Failed to create user");
   }
   //step 9:return response to the frontend
-  return res.status(200).json(apiResponse(200, "User registered successfully", createdUser));
+  return res.status(200).json(new apiResponse(200, "User registered successfully", createdUser));
 });
 
 const loginUser = asyncHandler(async (req, res) => {
-  res.status(200).json({ success: true, message: "User logged in successfully" });
-});
+  //step 1:extract data from request body
+  const reqBody=req.body
+  const {email,username,password}=reqBody;
+  if(!(username || email)){
+    throw new ApiError(400,"Username or email is required")
 
-export { registerUser, loginUser };
+  }
+  
+
+
+  //step 2:validate the data on the basis of email or username
+  
+
+  //step 3:check if the user exists in the database
+
+  const user=await User.findOne({$or:[{username},{email}]})
+  if(!user){
+    throw new ApiError(404,"User not found")
+    
+  }
+
+  //step 4:compare the password with the hashed password in the database
+  const isPasswordValid = await user.comparePassword(password);
+  if(!isPasswordValid){
+    throw new ApiError(401,"Invalid password")
+  }
+  //step 5:generate access token and refresh token
+  const {accessToken,refreshToken}=await generateAccessAndRefreshTokens(user._id)
+  
+  //step 7:send cookie with refresh token to the frontend
+  const loggedInUser=await User.findById(user._id).select("-password -refreshToken")
+  const options={
+    httpOnly:true,
+    secure:process.env.NODE_ENV==="production"?true:false,
+  }
+  
+
+  //step 8:return response to the frontend with access token and user details
+  return res.status(200).cookie("refreshToken",refreshToken,options).cookie("accessToken",accessToken,options).json(new apiResponse(200,"User logged in successfully",{accessToken,user:loggedInUser,refreshToken}));
+ });
+ const logoutUser=asyncHandler(async(req,res)=>{
+   await User.findByIdAndUpdate(req.user._id,{$unset:{refreshToken:1}},{new:true})
+  const options={
+    httpOnly:true,
+    secure:process.env.NODE_ENV==="production"?true:false,
+  }
+   return res.status(200).clearCookie("refreshToken",options).clearCookie("accessToken",options).json(new apiResponse(200,"User logged out successfully"));
+ })
+
+export { registerUser, loginUser,logoutUser };

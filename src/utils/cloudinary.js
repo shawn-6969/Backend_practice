@@ -1,5 +1,7 @@
 import {v2 as cloudinary} from "cloudinary"
 import fs from "fs"
+import env from "dotenv"
+env.config({ path: "./.env" });
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -14,6 +16,7 @@ const uploadToCloudinary = async (filePath, folder) => {
     console.log("File uploaded to Cloudinary:", result.secure_url);
     return result.secure_url; // Return the URL of the uploaded file
   } catch (error) {
+    fs.unlinkSync(filePath); // Delete the local file even if upload fails
     console.error("Error uploading to Cloudinary:", error);
     throw new Error("Failed to upload file to Cloudinary");
   }
