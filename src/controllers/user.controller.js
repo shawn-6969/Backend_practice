@@ -3,6 +3,7 @@ import ApiError from "../utils/ApiError.js";
 import {User} from "../models/user.model.js";
 import uploadtocloudinary from "../utils/cloudinary.js";
 import apiResponse from "../utils/ApiResponse.js";
+import jwt from "jsonwebtoken";
 
 const generateAccessAndRefreshTokens=async(userId)=>{
     const user=await User.findById(userId);
@@ -126,5 +127,25 @@ const loginUser = asyncHandler(async (req, res) => {
   }
    return res.status(200).clearCookie("refreshToken",options).clearCookie("accessToken",options).json(new apiResponse(200,"User logged out successfully"));
  })
-
-export { registerUser, loginUser,logoutUser };
+ const refreshAccessToken=asyncHandler(async(req,res)=>{
+  const incomingRefreshToken=req.cookies.refreshToken || req.headers.authorization?.split(" ")[1];
+  if(!incomingRefreshToken){
+    throw new ApiError(401,"Unauthorized request");
+  }
+  const decodedToken=jwt.verify(incomingRefreshToken,process.env.REFRESH_TOKEN_SECRET)
+  const user=await User.findById(decodedToken?._id)
+  if(!user){
+    throw new ApiError(401,"Invalid refresh token");
+  }
+  if(incomingRefreshToken!==user.refreshToken){
+    throw new ApiError(401,"Refresh token is expired or used");
+    
+  }
+  const {accessToken,refreshToken: newRefreshToken}=await generateAccessAndRefreshTokens(user._id)
+  const options={
+    httpOnly:true,
+    secure:process.env.NODE_ENV==="production"?true:false,
+  }
+  return res.status(200).cookie("refreshToken",newRefreshToken,options).cookie("accessToken",accessToken,options).json(new apiResponse(200,"New access token generated successfully",{accessToken,user:loggedInUser,refreshToken:newRefreshToken}));
+ })
+export { registerUser, loginUser,logoutUser,refreshAccessToken };
